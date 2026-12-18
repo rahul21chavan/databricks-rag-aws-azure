@@ -1,0 +1,11 @@
+{
+  "name": "rag-diagrams",
+  "private": true,
+  "type": "module",
+  "description": "Renders the whiteboard diagrams (Excalidraw JSON + PNG) from diagrams.mjs",
+  "scripts": { "build": "node build.mjs" },
+  "dependencies": {
+    "roughjs": "^4.6.6",
+    "@fontsource/kalam": "^5.1.0"
+  }
+}

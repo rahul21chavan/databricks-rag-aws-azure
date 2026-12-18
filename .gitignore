@@ -34,3 +34,4 @@ terraform.tfvars
 
 # Diagram tooling
 docs/diagrams/tools/node_modules/
+docs/diagrams/*.svg

@@ -53,8 +53,11 @@ w = WorkspaceClient()
 deadline = time.time() + 45 * 60
 while time.time() < deadline:
     ep = w.serving_endpoints.get(endpoint_name)
-    ready = ep.state and str(ep.state.ready).endswith("READY")
-    updating = ep.state and str(ep.state.config_update).endswith("IN_PROGRESS")
+    ready = ep.state is not None and ep.state.ready is not None and ep.state.ready.value == "READY"
+    config = ep.state.config_update.value if ep.state and ep.state.config_update else ""
+    if config == "UPDATE_FAILED":
+        raise RuntimeError(f"{endpoint_name}: update failed, see Serving > {endpoint_name} > Events")
+    updating = config == "IN_PROGRESS"
     if ready and not updating:
         break
     print("  waiting:", ep.state)

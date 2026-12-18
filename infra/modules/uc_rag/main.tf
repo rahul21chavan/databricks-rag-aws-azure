@@ -59,8 +59,9 @@ resource "databricks_vector_search_endpoint" "rag" {
 
 # 5. Service principal that CI/CD and the jobs run as (never a person)
 resource "databricks_service_principal" "deployer" {
-  count        = var.create_service_principal ? 1 : 0
-  display_name = "${var.name_prefix}-${var.environment}-deployer"
+  count            = var.create_service_principal ? 1 : 0
+  display_name     = "${var.name_prefix}-${var.environment}-deployer"
+  workspace_access = true
 }
 
 locals {
@@ -125,5 +126,16 @@ resource "databricks_grants" "raw_docs" {
       principal  = grant.value
       privileges = ["READ_VOLUME", "WRITE_VOLUME"]
     }
+  }
+}
+
+# The deployer creates the index on the endpoint and may restart it
+resource "databricks_permissions" "ai_search_endpoint" {
+  count                     = var.create_ai_search_endpoint && local.deployer_app_id != "" ? 1 : 0
+  vector_search_endpoint_id = databricks_vector_search_endpoint.rag[0].endpoint_id
+
+  access_control {
+    service_principal_name = local.deployer_app_id
+    permission_level       = "CAN_MANAGE"
   }
 }

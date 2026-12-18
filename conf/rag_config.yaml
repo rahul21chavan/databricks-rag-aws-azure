@@ -1,0 +1,32 @@
+# Defaults shared by every job and by the agent.
+# catalog and schema are overridden per bundle target (see databricks.yml), so do not
+# hard-code environment names here.
+
+catalog: rag_dev
+schema: rag
+source_volume: raw_docs        # external volume on S3 / ADLS (created by Terraform)
+checkpoint_volume: checkpoints  # managed volume for streaming checkpoints
+
+raw_table: raw_documents
+chunks_table: document_chunks
+index_suffix: document_chunks_index
+model_suffix: rag_agent
+
+# AI Search (formerly Vector Search). STANDARD endpoint, Delta Sync index,
+# embeddings computed by Databricks from the `text` column.
+ai_search_endpoint: rag-ai-search
+embedding_endpoint: databricks-gte-large-en
+query_type: HYBRID
+top_k: 5
+
+# Any chat serving endpoint works: a Foundation Model API (pay-per-token),
+# or the external model endpoints created by Terraform for Amazon Bedrock / Azure OpenAI.
+llm_endpoint: databricks-meta-llama-3-3-70b-instruct
+temperature: 0.1
+max_tokens: 800
+
+chunk_size: 1200
+chunk_overlap: 150
+allowed_extensions: [".pdf", ".txt", ".md", ".html", ".htm"]
+
+endpoint_name: rag-agent

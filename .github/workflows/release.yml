@@ -1,0 +1,68 @@
+# Production release, end to end:
+#
+#   push to main  ->  CI  ->  staging (deploy bundle, run rag_release: ingest, index, log,
+#                                       evaluate gate, deploy endpoint, smoke test)
+#   tag v1.2.3    ->  CI  ->  staging  ->  [manual approval]  ->  prod (same steps)
+#
+# One GitHub environment per cloud and stage: staging-aws, prod-aws, staging-azure, prod-azure.
+# Pick which clouds you deploy to with the repository variable DEPLOY_CLOUDS, e.g. ["aws"],
+# ["azure"] or ["aws","azure"].
+#
+# Each environment holds two variables (no secrets with GitHub OIDC federation):
+#   DATABRICKS_HOST       workspace URL
+#   DATABRICKS_CLIENT_ID  application ID of the deployer service principal (Terraform output)
+# Add the secret DATABRICKS_CLIENT_SECRET instead if you do not use OIDC federation.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Where to deploy
+        type: choice
+        options: [staging, prod]
+        default: staging
+
+permissions:
+  contents: read
+  id-token: write # GitHub OIDC token for Databricks workload identity federation
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false # never interrupt a deployment half way
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  staging:
+    needs: ci
+    # Deployments start once you set DEPLOY_CLOUDS (until then this repo only runs CI)
+    if: ${{ vars.DEPLOY_CLOUDS != '' && (github.event_name != 'workflow_dispatch' || inputs.target == 'staging') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        cloud: ${{ fromJSON(vars.DEPLOY_CLOUDS || '["aws"]') }}
+    uses: ./.github/workflows/deploy-target.yml
+    with:
+      target: staging
+      environment: staging-${{ matrix.cloud }}
+    secrets: inherit
+
+  prod:
+    needs: [staging]
+    # Only tagged releases (or a manual run) reach production. The prod-* GitHub environments
+    # should have "Required reviewers" so a person approves every production release.
+    if: ${{ always() && vars.DEPLOY_CLOUDS != '' && (startsWith(github.ref, 'refs/tags/v') && needs.staging.result == 'success' || github.event_name == 'workflow_dispatch' && inputs.target == 'prod') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        cloud: ${{ fromJSON(vars.DEPLOY_CLOUDS || '["aws"]') }}
+    uses: ./.github/workflows/deploy-target.yml
+    with:
+      target: prod
+      environment: prod-${{ matrix.cloud }}
+    secrets: inherit

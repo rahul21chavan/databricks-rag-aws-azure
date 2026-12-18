@@ -1,0 +1,18 @@
+# Copy to terraform.tfvars (git-ignored) or staging.tfvars / prod.tfvars
+subscription_id = "00000000-0000-0000-0000-000000000000"
+location        = "eastus2"
+databricks_host = "https://adb-1234567890123456.7.azuredatabricks.net"
+environment     = "staging"
+
+# Optional
+# resource_group_name  = "rg-rag-staging"
+# storage_account_name = "acmeragstaging"
+# reader_groups        = ["data-scientists"]
+# uploader_groups      = ["knowledge-managers"]
+
+# Optional: answer with Azure OpenAI instead of a Databricks-hosted model
+# enable_azure_openai        = true
+# azure_openai_location      = "eastus2"
+# azure_openai_model_name    = "<model name from Azure AI Foundry>"
+# azure_openai_model_version = "<model version>"
+# azure_openai_api_version   = "<API version that supports the model>"

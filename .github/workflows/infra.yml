@@ -1,0 +1,61 @@
+# Terraform for the cloud connection (S3 or ADLS + Unity Catalog objects).
+# Manual on purpose: infrastructure changes are reviewed as a plan, then applied after approval.
+#
+# AWS:   environment variable AWS_ROLE_ARN (an IAM role trusting GitHub OIDC), plus the
+#        Databricks variables used by release.yml.
+# Azure: environment variables AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID
+#        (an Entra app with a federated credential for this repo), plus the Databricks ones.
+# State: configure the backend block in infra/<cloud>/versions.tf first.
+name: Infrastructure
+
+on:
+  workflow_dispatch:
+    inputs:
+      cloud:
+        type: choice
+        options: [aws, azure]
+      target:
+        type: choice
+        options: [dev, staging, prod]
+      apply:
+        description: Apply the plan (otherwise plan only)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.target }}-${{ inputs.cloud }}
+    defaults:
+      run:
+        working-directory: infra/${{ inputs.cloud }}
+    env:
+      DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
+      DATABRICKS_CLIENT_ID: ${{ vars.DATABRICKS_CLIENT_ID }}
+      DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+      DATABRICKS_AUTH_TYPE: ${{ secrets.DATABRICKS_CLIENT_SECRET == '' && 'github-oidc' || 'oauth-m2m' }}
+      TF_VAR_databricks_host: ${{ vars.DATABRICKS_HOST }}
+      TF_VAR_environment: ${{ inputs.target }}
+      ARM_USE_OIDC: "true"
+      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      TF_VAR_subscription_id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: hashicorp/setup-terraform@v3
+
+      - if: inputs.cloud == 'aws'
+        uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+
+      - run: terraform init -input=false
+      - run: terraform plan -input=false -out=tfplan
+      - if: inputs.apply
+        run: terraform apply -input=false tfplan

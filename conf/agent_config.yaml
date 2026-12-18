@@ -1,0 +1,9 @@
+# Development config for running src/rag_app/agent.py locally or in a notebook.
+# When the agent is logged, jobs/log_register_agent.py replaces this with values built
+# from conf/rag_config.yaml for the target environment.
+index_name: rag_dev.rag.document_chunks_index
+llm_endpoint: databricks-meta-llama-3-3-70b-instruct
+query_type: HYBRID
+top_k: 5
+temperature: 0.1
+max_tokens: 800

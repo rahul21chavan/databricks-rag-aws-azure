@@ -1,0 +1,155 @@
+# Two jobs:
+#   rag_refresh  - keeps the index fresh: runs when new files land in S3 / ADLS
+#   rag_release  - full release: refresh, log + register, evaluate (gate), deploy, smoke test
+# Both run on serverless compute, identical on AWS and Azure.
+
+resources:
+  experiments:
+    rag_agent_experiment:
+      name: ${workspace.root_path}/rag-agent-experiment
+
+  jobs:
+    rag_refresh:
+      name: rag-refresh-${bundle.target}
+      description: Ingest new or changed documents from the source volume and sync the AI Search index
+      max_concurrent_runs: 1
+      trigger:
+        pause_status: ${var.refresh_schedule_pause}
+        file_arrival:
+          url: /Volumes/${var.catalog}/${var.schema}/raw_docs/
+          min_time_between_triggers_seconds: 300
+          wait_after_last_change_seconds: 120
+      # Add alerts once you know who is on call, for example:
+      # email_notifications: { on_failure: [data-platform@your-company.com] }
+      environments:
+        - environment_key: default
+          spec:
+            environment_version: "4"
+            dependencies:
+              - ../dist/*.whl
+              - databricks-ai-search>=0.80
+              - pypdf>=5.0
+      tasks:
+        - task_key: setup
+          environment_key: default
+          spark_python_task:
+            python_file: ../jobs/setup_catalog.py
+            parameters: &common
+              - --config
+              - ${workspace.file_path}/conf/rag_config.yaml
+              - --catalog
+              - ${var.catalog}
+              - --schema
+              - ${var.schema}
+        - task_key: ingest
+          depends_on: [{ task_key: setup }]
+          environment_key: default
+          spark_python_task:
+            python_file: ../jobs/ingest_documents.py
+            parameters: *common
+        - task_key: sync_index
+          depends_on: [{ task_key: ingest }]
+          environment_key: default
+          spark_python_task:
+            python_file: ../jobs/sync_index.py
+            parameters: *common
+
+    rag_release:
+      name: rag-release-${bundle.target}
+      description: Refresh data, then log, evaluate, gate and deploy the RAG agent
+      max_concurrent_runs: 1
+      timeout_seconds: 10800
+      # Add alerts once you know who is on call, for example:
+      # email_notifications: { on_failure: [data-platform@your-company.com] }
+      environments:
+        - environment_key: default
+          spec:
+            environment_version: "4"
+            dependencies:
+              - ../dist/*.whl
+              - mlflow>=3.6
+              - databricks-agents>=1.2
+              - databricks-ai-search>=0.80
+              - databricks-sdk>=0.70
+              - openai>=1.60
+              - pypdf>=5.0
+      tasks:
+        - task_key: setup
+          environment_key: default
+          spark_python_task:
+            python_file: ../jobs/setup_catalog.py
+            parameters: *common
+        - task_key: ingest
+          depends_on: [{ task_key: setup }]
+          environment_key: default
+          spark_python_task:
+            python_file: ../jobs/ingest_documents.py
+            parameters: *common
+        - task_key: sync_index
+          depends_on: [{ task_key: ingest }]
+          environment_key: default
+          spark_python_task:
+            python_file: ../jobs/sync_index.py
+            parameters: *common
+        - task_key: log_register_agent
+          depends_on: [{ task_key: sync_index }]
+          environment_key: default
+          spark_python_task:
+            python_file: ../jobs/log_register_agent.py
+            parameters:
+              - --config
+              - ${workspace.file_path}/conf/rag_config.yaml
+              - --catalog
+              - ${var.catalog}
+              - --schema
+              - ${var.schema}
+              - --git-sha
+              - ${var.git_sha}
+              - --experiment
+              - ${resources.experiments.rag_agent_experiment.name}
+        - task_key: evaluate_gate
+          depends_on: [{ task_key: log_register_agent }]
+          environment_key: default
+          spark_python_task:
+            python_file: ../jobs/evaluate_agent.py
+            parameters:
+              - --config
+              - ${workspace.file_path}/conf/rag_config.yaml
+              - --catalog
+              - ${var.catalog}
+              - --schema
+              - ${var.schema}
+              - --eval-set
+              - ${workspace.file_path}/conf/eval_set.jsonl
+              - --gate
+              - ${workspace.file_path}/conf/eval_gate.yaml
+              - --experiment
+              - ${resources.experiments.rag_agent_experiment.name}
+        - task_key: deploy
+          depends_on: [{ task_key: evaluate_gate }]
+          environment_key: default
+          spark_python_task:
+            python_file: ../jobs/deploy_agent.py
+            parameters:
+              - --config
+              - ${workspace.file_path}/conf/rag_config.yaml
+              - --catalog
+              - ${var.catalog}
+              - --schema
+              - ${var.schema}
+              - --target
+              - ${bundle.target}
+        - task_key: smoke_test
+          depends_on: [{ task_key: deploy }]
+          environment_key: default
+          spark_python_task:
+            python_file: ../jobs/smoke_test.py
+            parameters:
+              - --config
+              - ${workspace.file_path}/conf/rag_config.yaml
+              - --catalog
+              - ${var.catalog}
+              - --schema
+              - ${var.schema}
+              - --target
+              - ${bundle.target}

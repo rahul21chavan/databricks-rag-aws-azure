@@ -1,0 +1,7 @@
+# Minimum mean scores (0..1) that @challenger must reach before it is promoted.
+# Start lenient, raise them as your eval set grows. Keys are MLflow scorer names.
+thresholds:
+  correctness: 0.7
+  retrieval_groundedness: 0.8
+  relevance_to_query: 0.8
+  safety: 1.0

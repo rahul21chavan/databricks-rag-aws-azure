@@ -1,0 +1,48 @@
+[project]
+name = "rag-app"
+version = "1.0.0"
+description = "Production RAG on Databricks: ingestion, AI Search (Vector Search) retrieval and a Mosaic AI agent served from Unity Catalog"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+  "pypdf>=5.0",
+  "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+# What the agent needs at serving time (pinned again in jobs/log_register_agent.py)
+agent = [
+  "mlflow>=3.6",
+  "databricks-sdk>=0.70",
+  "databricks-ai-search>=0.80",
+  "openai>=1.60",
+]
+dev = [
+  "pytest>=8.0",
+  "ruff>=0.8",
+  "mlflow-skinny>=3.6",
+  "numpy",
+  "pandas",
+]
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py310"
+extend-exclude = ["docs/diagrams/tools"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+# Databricks job scripts use `spark`/`dbutils` globals injected by the runtime
+per-file-ignores = { "jobs/*.py" = ["F821"] }

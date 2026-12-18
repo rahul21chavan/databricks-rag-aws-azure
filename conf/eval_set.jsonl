@@ -1,0 +1,10 @@
+{"inputs": {"question": "How many days of paid annual leave do full-time employees get?"}, "expectations": {"expected_facts": ["Full-time employees get 25 days of paid annual leave per year"]}}
+{"inputs": {"question": "How many unused leave days can I carry over, and until when?"}, "expectations": {"expected_facts": ["Up to 5 unused days can be carried over", "They must be used by 31 March"]}}
+{"inputs": {"question": "When do I need a doctor's note for sick leave?"}, "expectations": {"expected_facts": ["A doctor's note is needed from the fourth consecutive sick day"]}}
+{"inputs": {"question": "How many days a week can I work remotely?"}, "expectations": {"expected_facts": ["Up to three days a week"]}}
+{"inputs": {"question": "How long must passwords be?"}, "expectations": {"expected_facts": ["Passwords must be at least 14 characters"]}}
+{"inputs": {"question": "What should I do if I lose my laptop?"}, "expectations": {"expected_facts": ["Report it to security@northwind.example within one hour"]}}
+{"inputs": {"question": "Can I fly business class to a meeting that is a 7 hour flight away?"}, "expectations": {"expected_facts": ["Business class is allowed for flights of six hours or longer"]}}
+{"inputs": {"question": "What is the hotel limit in London?"}, "expectations": {"expected_facts": ["250 EUR per night in London"]}}
+{"inputs": {"question": "Is alcohol reimbursed on business trips?"}, "expectations": {"expected_facts": ["Alcohol is not reimbursed"]}}
+{"inputs": {"question": "What is the company's policy on cryptocurrency investments?"}, "expectations": {"expected_facts": ["The documents do not cover this"]}}

@@ -1,0 +1,69 @@
+# Declarative Automation Bundle (formerly Databricks Asset Bundle).
+# One bundle, three environments, two clouds. The workspace URL comes from the
+# DATABRICKS_HOST environment variable (or your CLI profile), so the same targets work
+# on Databricks on AWS and on Azure Databricks.
+#
+#   databricks bundle validate -t dev
+#   databricks bundle deploy   -t dev
+#   databricks bundle run      -t dev rag_release
+bundle:
+  name: databricks-rag
+
+include:
+  - resources/*.yml
+
+artifacts:
+  rag_app:
+    type: whl
+    path: .
+    build: python -m pip wheel --no-deps --wheel-dir dist .
+
+variables:
+  catalog:
+    description: Unity Catalog catalog for this environment (created by Terraform)
+  schema:
+    description: Schema inside the catalog
+    default: rag
+  git_sha:
+    description: Commit being deployed, stamped on the model version
+    default: local
+  service_principal_id:
+    description: >-
+      Application (client) ID of the service principal that runs staging/prod jobs.
+      Set with --var service_principal_id=... or BUNDLE_VAR_service_principal_id.
+    default: ""
+  refresh_schedule_pause:
+    description: PAUSED or UNPAUSED for the document refresh trigger
+    default: PAUSED
+
+targets:
+  dev:
+    # Resources get a "[dev <your name>]" prefix and schedules are paused, so every
+    # developer can deploy their own copy without clashing.
+    mode: development
+    default: true
+    variables:
+      catalog: rag_dev
+
+  staging:
+    mode: production
+    variables:
+      catalog: rag_staging
+      refresh_schedule_pause: UNPAUSED
+    workspace:
+      root_path: /Workspace/Shared/.bundle/${bundle.name}/${bundle.target}
+    run_as:
+      service_principal_name: ${var.service_principal_id}
+
+  prod:
+    mode: production
+    variables:
+      catalog: rag_prod
+      refresh_schedule_pause: UNPAUSED
+    workspace:
+      root_path: /Workspace/Shared/.bundle/${bundle.name}/${bundle.target}
+    run_as:
+      service_principal_name: ${var.service_principal_id}
+    permissions:
+      - level: CAN_VIEW
+        group_name: users

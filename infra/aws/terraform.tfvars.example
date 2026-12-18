@@ -1,0 +1,15 @@
+# Copy to terraform.tfvars (git-ignored) or to staging.tfvars / prod.tfvars
+aws_region      = "us-east-1"
+databricks_host = "https://dbc-xxxxxxxx-xxxx.cloud.databricks.com"
+environment     = "staging"
+
+# Optional
+# bucket_name     = "acme-rag-staging-docs"
+# reader_groups   = ["data-scientists"]
+# uploader_groups = ["knowledge-managers"]
+# force_destroy   = false
+
+# Optional: answer with Amazon Bedrock instead of a Databricks-hosted model
+# enable_bedrock   = true
+# bedrock_region   = "us-east-1"
+# bedrock_model_id = "<model or inference profile ID from the Bedrock console>"
